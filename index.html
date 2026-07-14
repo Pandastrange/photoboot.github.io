@@ -184,9 +184,10 @@
     position:relative; border:1px solid var(--line);
   }
   .cam-box video{width:100%;height:100%;object-fit:cover;}
-  /* miroir sur les vues locales (toi) uniquement, pour un effet naturel type miroir,
-     cohérent avec l'image capturée qui est elle aussi mirrorée */
-  #video-local, #stage1-local, #stage2-local{
+  /* Miroir appliqué à TOUTES les vues (locales et distantes) : ainsi la personne
+     qui se voit en miroir sur son propre écran est vue de la même façon par son
+     binôme, cohérent avec l'image finale capturée qui est elle aussi mirrorée. */
+  #video-local, #video-remote, #stage1-local, #stage1-remote, #stage2-local, #stage2-remote{
     transform:scaleX(-1);
   }
   .cam-label{
@@ -231,6 +232,10 @@
   .turn-banner{
     position:absolute; top:10px; left:50%; transform:translateX(-50%);
     background:rgba(0,0,0,0.55); padding:6px 14px; border-radius:20px; font-size:13px;
+  }
+  .capture-btn{
+    display:none;
+    width:100%;
   }
 
   /* Selection grid */
@@ -307,7 +312,7 @@
   <!-- MODE 1 INTRO -->
   <div class="screen" id="screen-mode1-intro">
     <div class="big-title" style="font-size:38px;">round 1</div>
-    <div class="tagline">chacun son tour : toi, puis ton binôme, 6 fois. vous choisirez ensuite vos 4 préférées.</div>
+    <div class="tagline">chacun son tour : toi, puis ton binôme, 6 fois. quand c'est ton tour, c'est toi qui déclenches le compte à rebours. vous choisirez ensuite vos 4 préférées.</div>
     <div class="hint" id="mode1-wait-hint">en attente du lancement par l'hôte…</div>
   </div>
 
@@ -323,6 +328,7 @@
         <div class="countdown-num" id="count1-num"></div>
         <div class="flash-overlay" id="flash1"></div>
       </div>
+      <button class="btn btn-primary capture-btn" id="btn-capture1">📸 Prendre la photo</button>
     </div>
   </div>
 
@@ -337,7 +343,7 @@
   <!-- MODE 2 INTRO -->
   <div class="screen" id="screen-mode2-intro">
     <div class="big-title" style="font-size:38px;">round 2</div>
-    <div class="tagline">cette fois vous êtes tous les deux dans la même photo, côte à côte. encore 6 essais, 4 à garder.</div>
+    <div class="tagline">cette fois vous êtes tous les deux dans la même photo, côte à côte. l'un de vous deux clique pour déclencher le compte à rebours. encore 6 essais, 4 à garder.</div>
     <div class="hint" id="mode2-wait-hint">en attente du lancement par l'hôte…</div>
   </div>
 
@@ -354,6 +360,7 @@
         <div class="countdown-num" id="count2-num"></div>
         <div class="flash-overlay" id="flash2"></div>
       </div>
+      <button class="btn btn-primary capture-btn" id="btn-capture2">📸 Prendre la photo</button>
     </div>
   </div>
 
@@ -370,11 +377,11 @@
     <div class="big-title" style="font-size:38px;">all done ♡</div>
     <div class="strips-row">
       <div class="strip-block">
-        <div class="strip-canvas-wrap"><canvas id="canvas-strip1" width="360" height="1200"></canvas></div>
+        <div class="strip-canvas-wrap"><canvas id="canvas-strip1" width="1080" height="3600"></canvas></div>
         <button class="btn btn-primary" id="btn-dl1">Télécharger round 1</button>
       </div>
       <div class="strip-block">
-        <div class="strip-canvas-wrap"><canvas id="canvas-strip2" width="360" height="1200"></canvas></div>
+        <div class="strip-canvas-wrap"><canvas id="canvas-strip2" width="1080" height="3600"></canvas></div>
         <button class="btn btn-primary" id="btn-dl2">Télécharger round 2</button>
       </div>
     </div>
@@ -405,6 +412,9 @@ let mode2Halves = {};     // slot -> {A:dataURL, B:dataURL}
 let mode2Photos = {};     // slot -> composite dataURL
 let mode2Selected = new Set();
 
+let currentSlot2 = 0;
+let countdown2Started = false;
+
 const $ = id => document.getElementById(id);
 
 function showScreen(id){
@@ -419,8 +429,9 @@ function randomCode(){
 }
 
 async function getCamera(){
+  // résolution demandée plus haute pour des exports moins pixélisés
   localStream = await navigator.mediaDevices.getUserMedia({
-    video:{ facingMode:'user', width:{ideal:640}, height:{ideal:480} },
+    video:{ facingMode:'user', width:{ideal:1280}, height:{ideal:960} },
     audio:false
   });
   $('video-local').srcObject = localStream;
@@ -576,8 +587,8 @@ function applyMessage(msg){
       showScreen('screen-mode2-intro');
       setTimeout(() => { if(myRole==='A') startMode2(); }, 1800);
       break;
-    case 'turn2':
-      onTurn2(msg.slot);
+    case 'slot2_setup':
+      runSlot2(msg.slot);
       break;
     case 'count2':
       onCount2(msg.slot, msg.value);
@@ -602,8 +613,6 @@ function applyMessage(msg){
 /* ---------------- Round 1 : solo alterné ---------------- */
 
 function startMode1(){
-  showScreen('screen-mode1-capture');
-  send({type:'noop'}); // no-op, screen switch happens locally via turn1 broadcast below
   runSlot1(0);
 }
 
@@ -622,17 +631,46 @@ function buildDots(containerId, count){
   }
 }
 
+// runSlot1 : annonce le tour à venir (slot + propriétaire). C'est toujours
+// exécuté par le device de la personne qui vient de jouer (ou l'hôte au tout
+// début) ; l'autre écran se synchronise via le message 'turn1'.
 function runSlot1(slot){
   if(slot >= 6){
     broadcastAndApply({type:'mode1_done'});
     return;
   }
+  const owner = (slot % 2 === 0) ? 'A' : 'B';
+  broadcastAndApply({type:'turn1', slot, owner});
+}
+
+function onTurn1(slot, owner){
   showScreen('screen-mode1-capture');
   buildDots('dots1', 6);
   Object.keys(mode1Photos).forEach(k => markDot('dots1', k, true));
-  const owner = (slot % 2 === 0) ? 'A' : 'B';
-  broadcastAndApply({type:'turn1', slot, owner});
+  document.querySelectorAll('#dots1 span').forEach(s => s.classList.remove('now'));
+  const d = document.querySelector('#dots1 span[data-slot="'+slot+'"]');
+  if(d) d.classList.add('now');
+  const mine = (owner === myRole);
+  $('stage1-local').classList.toggle('hidden', !mine);
+  $('stage1-remote').classList.toggle('hidden', mine);
+  $('turn1-banner').textContent = mine ? 'à toi ! clique pour te lancer' : 'au tour de ton binôme';
+  $('count1-num').textContent = '';
+  $('btn-capture1').style.display = mine ? 'block' : 'none';
+  $('btn-capture1').dataset.slot = slot;
+  $('btn-capture1').dataset.owner = owner;
+}
 
+$('btn-capture1').onclick = () => {
+  const slot = parseInt($('btn-capture1').dataset.slot, 10);
+  const owner = $('btn-capture1').dataset.owner;
+  beginCountdown1(slot, owner);
+};
+
+// Déclenché uniquement sur le device de la personne dont c'est le tour
+// (seule elle voit le bouton), donc pas de double déclenchement possible.
+function beginCountdown1(slot, owner){
+  $('btn-capture1').style.display = 'none';
+  $('turn1-banner').textContent = 'à toi !';
   let v = 3;
   broadcastAndApply({type:'count1', slot, owner, value:v});
   const timer = setInterval(() => {
@@ -645,25 +683,13 @@ function runSlot1(slot){
   }, 800);
 }
 
-function onTurn1(slot, owner){
-  showScreen('screen-mode1-capture');
-  document.querySelectorAll('#dots1 span').forEach(s => s.classList.remove('now'));
-  const d = document.querySelector('#dots1 span[data-slot="'+slot+'"]');
-  if(d) d.classList.add('now');
-  const mine = (owner === myRole);
-  $('stage1-local').classList.toggle('hidden', !mine);
-  $('stage1-remote').classList.toggle('hidden', mine);
-  $('turn1-banner').textContent = mine ? 'à toi !' : 'au tour de ton binôme';
-  $('count1-num').textContent = '';
-}
-
 function onCount1(slot, owner, value){
   $('count1-num').textContent = value > 0 ? value : '📸';
   if(value <= 0){
     flashStage('flash1');
     if(owner === myRole){
       const videoEl = document.querySelector('#stage1-local');
-      const dataURL = captureFrame(videoEl, 480, 360);
+      const dataURL = captureFrame(videoEl, 960, 720);
       mode1Photos[slot] = {owner, dataURL};
       markDot('dots1', slot, true);
       send({type:'photo1', slot, owner, dataURL});
@@ -692,6 +718,8 @@ function captureFrame(videoEl, targetW, targetH){
   const canvas = document.createElement('canvas');
   canvas.width = targetW; canvas.height = targetH;
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.translate(targetW, 0); ctx.scale(-1,1); // effet miroir naturel
   ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, targetW, targetH);
   return canvas.toDataURL('image/png');
@@ -738,20 +766,40 @@ $('btn-confirm1').onclick = () => {
 /* ---------------- Round 2 : côte à côte ---------------- */
 
 function startMode2(){
-  showScreen('screen-mode2-capture');
-  runSlot2(0);
+  advanceSlot2(0);
+}
+
+// advanceSlot2 synchronise la mise en place de l'écran de capture (dots,
+// bouton) sur les deux devices, quel que soit celui qui a déclenché la
+// photo précédente.
+function advanceSlot2(slot){
+  broadcastAndApply({type:'slot2_setup', slot});
 }
 
 function runSlot2(slot){
+  showScreen('screen-mode2-capture');
   if(slot >= 6){
     broadcastAndApply({type:'mode2_done'});
     return;
   }
-  showScreen('screen-mode2-capture');
+  currentSlot2 = slot;
+  countdown2Started = false;
   buildDots('dots2', 6);
   Object.keys(mode2Photos).forEach(k => markDot('dots2', k, true));
-  broadcastAndApply({type:'turn2', slot});
+  $('count2-num').textContent = '';
+  $('btn-capture2').style.display = 'block';
+}
 
+// N'importe lequel des deux binômes peut déclencher la photo de groupe.
+// Le premier qui clique lance le compte à rebours pour les deux.
+$('btn-capture2').onclick = () => {
+  if(countdown2Started) return;
+  beginCountdown2(currentSlot2);
+};
+
+function beginCountdown2(slot){
+  countdown2Started = true;
+  $('btn-capture2').style.display = 'none';
   let v = 3;
   broadcastAndApply({type:'count2', slot, value:v});
   const timer = setInterval(() => {
@@ -759,24 +807,20 @@ function runSlot2(slot){
     broadcastAndApply({type:'count2', slot, value:v});
     if(v <= 0){
       clearInterval(timer);
-      setTimeout(() => runSlot2(slot+1), 1500);
+      setTimeout(() => advanceSlot2(slot+1), 1500);
     }
   }, 800);
 }
 
-function onTurn2(slot){
-  showScreen('screen-mode2-capture');
-  document.querySelectorAll('#dots2 span').forEach(s => s.classList.remove('now'));
-  const d = document.querySelector('#dots2 span[data-slot="'+slot+'"]');
-  if(d) d.classList.add('now');
-  $('count2-num').textContent = '';
-}
-
 function onCount2(slot, value){
+  // dès qu'un tick arrive (déclenché par soi ou par le binôme), on masque
+  // le bouton des deux côtés pour éviter un double déclenchement
+  countdown2Started = true;
+  $('btn-capture2').style.display = 'none';
   $('count2-num').textContent = value > 0 ? value : '📸';
   if(value <= 0){
     flashStage('flash2');
-    const dataURL = captureFrame($('stage2-local'), 240, 360);
+    const dataURL = captureFrame($('stage2-local'), 480, 720);
     storeHalf(slot, myRole, dataURL);
     send({type:'photo2half', slot, from:myRole, dataURL});
   }
@@ -798,13 +842,15 @@ function composeHalves(slot, urlA, urlB){
     loaded++;
     if(loaded < 2) return;
     const canvas = document.createElement('canvas');
-    canvas.width = 480; canvas.height = 360;
+    canvas.width = 960; canvas.height = 720;
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(imgA, 0, 0, 240, 360);
-    ctx.drawImage(imgB, 240, 0, 240, 360);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(imgA, 0, 0, 480, 720);
+    ctx.drawImage(imgB, 480, 0, 480, 720);
     ctx.strokeStyle = '#f5efe2';
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(240,0); ctx.lineTo(240,360); ctx.stroke();
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(480,0); ctx.lineTo(480,720); ctx.stroke();
     mode2Photos[slot] = canvas.toDataURL('image/png');
     markDot('dots2', slot, true);
   }
@@ -865,30 +911,36 @@ function drawStrip(canvasId, photoUrls){
   const canvas = $(canvasId);
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
+  // le canvas est désormais rendu à haute résolution (3x le design d'origine
+  // en 360x1200) ; ce facteur permet de garder les proportions et les tailles
+  // de texte cohérentes quelle que soit la résolution du canvas
+  const scale = W / 360;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = '#151311';
   ctx.fillRect(0,0,W,H);
-  const margin = 18;
+  const margin = 18 * scale;
   const frameW = W - margin*2;
-  const photoH = Math.floor((H - margin*2 - 70) / 4) - 8;
+  const photoH = Math.floor((H - margin*2 - 70*scale) / 4) - 8*scale;
   ctx.fillStyle = '#f5efe2';
-  roundRect(ctx, margin-8, margin-8, frameW+16, H-margin*2+16, 14);
+  roundRect(ctx, margin-8*scale, margin-8*scale, frameW+16*scale, H-margin*2+16*scale, 14*scale);
   ctx.fill();
 
   let loadedCount = 0;
   const imgs = photoUrls.map(u => { const im = new Image(); im.src = u; return im; });
   function draw(){
-    let y = margin + 6;
+    let y = margin + 6*scale;
     imgs.forEach(im => {
       drawImageCover(ctx, im, margin, y, frameW, photoH);
-      y += photoH + 8;
+      y += photoH + 8*scale;
     });
     ctx.fillStyle = '#151311';
-    ctx.font = 'bold 20px Space Grotesk, sans-serif';
+    ctx.font = 'bold ' + Math.round(20*scale) + 'px Space Grotesk, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(dateStamp(), W/2, H - 40);
-    ctx.font = '16px Space Grotesk, sans-serif';
+    ctx.fillText(dateStamp(), W/2, H - 40*scale);
+    ctx.font = Math.round(16*scale) + 'px Space Grotesk, sans-serif';
     ctx.fillStyle = '#5c5647';
-    ctx.fillText('photoboot', W/2, H - 18);
+    ctx.fillText('photoboot', W/2, H - 18*scale);
   }
   imgs.forEach(im => { im.onload = () => { loadedCount++; if(loadedCount===imgs.length) draw(); }; });
 }
