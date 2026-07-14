@@ -184,6 +184,11 @@
     position:relative; border:1px solid var(--line);
   }
   .cam-box video{width:100%;height:100%;object-fit:cover;}
+  /* miroir sur les vues locales (toi) uniquement, pour un effet naturel type miroir,
+     cohérent avec l'image capturée qui est elle aussi mirrorée */
+  #video-local, #stage1-local, #stage2-local{
+    transform:scaleX(-1);
+  }
   .cam-label{
     position:absolute; bottom:6px; left:8px;
     font-size:11px; background:rgba(0,0,0,0.55); padding:3px 8px; border-radius:20px;
@@ -839,6 +844,23 @@ function dateStamp(){
   return d.getFullYear() + '.' + String(d.getMonth()+1).padStart(2,'0') + '.' + String(d.getDate()).padStart(2,'0');
 }
 
+function drawImageCover(ctx, img, x, y, w, h){
+  // dessine l'image en la recadrant (comme object-fit:cover) pour remplir
+  // exactement la boîte w x h sans jamais l'étirer/l'écraser
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  if(!iw || !ih) return;
+  const boxAspect = w / h;
+  const srcAspect = iw / ih;
+  let sx, sy, sw, sh;
+  if(srcAspect > boxAspect){
+    sh = ih; sw = ih * boxAspect; sy = 0; sx = (iw - sw) / 2;
+  } else {
+    sw = iw; sh = iw / boxAspect; sx = 0; sy = (ih - sh) / 2;
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
 function drawStrip(canvasId, photoUrls){
   const canvas = $(canvasId);
   const ctx = canvas.getContext('2d');
@@ -857,7 +879,7 @@ function drawStrip(canvasId, photoUrls){
   function draw(){
     let y = margin + 6;
     imgs.forEach(im => {
-      ctx.drawImage(im, margin, y, frameW, photoH);
+      drawImageCover(ctx, im, margin, y, frameW, photoH);
       y += photoH + 8;
     });
     ctx.fillStyle = '#151311';
