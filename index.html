@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Photoboot — photomaton à deux</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root{
+    --ink:#151311;
+    --paper:#f5efe2;
+    --paper-dim:#e7ddc6;
+    --flash:#ffce3d;
+    --shutter:#c1443c;
+    --line:rgba(245,239,226,0.14);
+    --ok:#7bb88a;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #262220 0%, var(--ink) 60%);
+    color:var(--paper);
+    font-family:'Space Grotesk', sans-serif;
+    min-height:100%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    overflow-x:hidden;
+  }
+  h1,h2,.display{
+    font-family:'Bebas Neue', sans-serif;
+    letter-spacing:0.03em;
+    font-weight:400;
+  }
+  .app{
+    width:100%;
+    max-width:520px;
+    padding:28px 20px 60px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    min-height:100vh;
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:10px;
+  }
+  .brand .shutter-icon{
+    width:26px;height:26px;border-radius:50%;
+    background:conic-gradient(var(--shutter) 0 25%, var(--flash) 25% 50%, var(--shutter) 50% 75%, var(--flash) 75% 100%);
+    flex:none;
+  }
+  .brand span{
+    font-family:'Bebas Neue',sans-serif;
+    font-size:26px;
+    letter-spacing:0.08em;
+  }
+  .screen{
+    width:100%;
+    display:none;
+    flex-direction:column;
+    align-items:center;
+    gap:18px;
+    animation:fadeUp .35s ease;
+  }
+  .screen.active{display:flex;}
+  @keyframes fadeUp{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
+
+  /* Landing */
+  .tagline{
+    text-align:center;
+    color:#c9c1af;
+    font-size:14px;
+    max-width:320px;
+    margin-top:-6px;
+  }
+  .big-title{
+    font-size:56px;
+    text-align:center;
+    line-height:0.95;
+    margin:10px 0 0;
+  }
+  .choice-row{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    width:100%;
+    margin-top:18px;
+  }
+  button{
+    font-family:'Space Grotesk',sans-serif;
+    cursor:pointer;
+    border:none;
+    border-radius:14px;
+  }
+  .btn{
+    padding:16px 18px;
+    font-size:16px;
+    font-weight:700;
+    border-radius:14px;
+    border:2px solid var(--line);
+    background:transparent;
+    color:var(--paper);
+    transition:transform .12s ease, background .12s ease, border-color .12s ease;
+  }
+  .btn:active{transform:scale(0.97);}
+  .btn-primary{
+    background:var(--flash);
+    color:var(--ink);
+    border-color:var(--flash);
+  }
+  .btn-primary:disabled{opacity:0.4;}
+  .btn-ghost:hover{border-color:var(--paper);}
+  .btn-danger{ background:var(--shutter); color:var(--paper); border-color:var(--shutter);}
+
+  .code-input{
+    width:100%;
+    padding:16px;
+    font-size:26px;
+    letter-spacing:0.3em;
+    text-align:center;
+    text-transform:uppercase;
+    font-family:'Bebas Neue',sans-serif;
+    border-radius:14px;
+    border:2px solid var(--line);
+    background:rgba(255,255,255,0.03);
+    color:var(--paper);
+  }
+  .code-input:focus{outline:none; border-color:var(--flash);}
+
+  /* Lobby */
+  .code-display{
+    font-family:'Bebas Neue',sans-serif;
+    font-size:64px;
+    letter-spacing:0.25em;
+    background:var(--paper);
+    color:var(--ink);
+    padding:10px 26px;
+    border-radius:14px;
+  }
+  .status-row{
+    display:flex; align-items:center; gap:8px;
+    font-size:13px; color:#c9c1af;
+  }
+  .dot{width:9px;height:9px;border-radius:50%; background:var(--shutter);}
+  .dot.on{background:var(--ok);}
+  .cam-pair{
+    display:flex; gap:10px; width:100%;
+  }
+  .cam-box{
+    flex:1; aspect-ratio:4/3; background:#000; border-radius:12px; overflow:hidden;
+    position:relative; border:1px solid var(--line);
+  }
+  .cam-box video{width:100%;height:100%;object-fit:cover;}
+  .cam-label{
+    position:absolute; bottom:6px; left:8px;
+    font-size:11px; background:rgba(0,0,0,0.55); padding:3px 8px; border-radius:20px;
+  }
+
+  /* Capture stage */
+  .stage-wrap{
+    width:100%; display:flex; flex-direction:column; align-items:center; gap:14px;
+  }
+  .step-label{
+    font-size:12px; letter-spacing:0.15em; text-transform:uppercase; color:#c9c1af;
+  }
+  .attempt-dots{display:flex; gap:6px;}
+  .attempt-dots span{
+    width:8px;height:8px;border-radius:50%; background:var(--line);
+  }
+  .attempt-dots span.done{background:var(--flash);}
+  .attempt-dots span.now{background:var(--shutter);}
+
+  .stage{
+    position:relative; width:100%; aspect-ratio:4/3;
+    border-radius:18px; overflow:hidden; background:#000;
+    border:2px solid var(--line);
+  }
+  .stage video{width:100%;height:100%;object-fit:cover;}
+  .stage .hidden{display:none;}
+  .stage-split{display:flex; width:100%; height:100%;}
+  .stage-split video{width:50%; height:100%; object-fit:cover;}
+  .flash-overlay{
+    position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none;
+  }
+  .flash-overlay.flashit{animation:flashpop .35s ease;}
+  @keyframes flashpop{0%{opacity:0.95;} 100%{opacity:0;}}
+  .countdown-num{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-family:'Bebas Neue',sans-serif; font-size:110px; color:#fff;
+    text-shadow:0 0 30px rgba(0,0,0,0.6);
+    pointer-events:none;
+  }
+  .turn-banner{
+    position:absolute; top:10px; left:50%; transform:translateX(-50%);
+    background:rgba(0,0,0,0.55); padding:6px 14px; border-radius:20px; font-size:13px;
+  }
+
+  /* Selection grid */
+  .grid{
+    display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; width:100%;
+  }
+  .grid.split-grid{grid-template-columns:1fr 1fr;}
+  .thumb{
+    position:relative; border-radius:10px; overflow:hidden; cursor:pointer;
+    border:3px solid transparent; aspect-ratio:4/3;
+  }
+  .thumb img{width:100%;height:100%;object-fit:cover; display:block;}
+  .thumb.selected{border-color:var(--flash);}
+  .thumb .badge{
+    position:absolute; top:5px; left:5px; font-size:10px;
+    background:rgba(0,0,0,0.6); padding:2px 6px; border-radius:8px;
+  }
+  .thumb .check{
+    position:absolute; bottom:5px; right:5px; width:20px;height:20px;border-radius:50%;
+    background:var(--flash); color:var(--ink); display:none;
+    align-items:center; justify-content:center; font-weight:700; font-size:13px;
+  }
+  .thumb.selected .check{display:flex;}
+  .select-hint{font-size:13px; color:#c9c1af; text-align:center;}
+
+  /* Final */
+  .strips-row{
+    display:flex; gap:16px; width:100%; justify-content:center; flex-wrap:wrap;
+  }
+  .strip-block{display:flex; flex-direction:column; align-items:center; gap:10px;}
+  .strip-canvas-wrap canvas{
+    max-width:150px; border-radius:6px; box-shadow:0 10px 30px rgba(0,0,0,0.5);
+  }
+
+  .footer-links{
+    margin-top:10px; font-size:12px; color:#8b8474; display:flex; gap:16px;
+  }
+  .footer-links span{cursor:pointer; text-decoration:underline;}
+  .hint{font-size:12px; color:#8b8474; text-align:center;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="brand"><div class="shutter-icon"></div><span>PHOTOBOOT</span></div>
+
+  <!-- LANDING -->
+  <div class="screen active" id="screen-landing">
+    <div class="big-title">un photomaton<br>à deux, à distance</div>
+    <div class="tagline">gratuit, sans watermark, sans compte. crée un salon ou rejoins celui de ton binôme.</div>
+    <div class="choice-row">
+      <button class="btn btn-primary" id="btn-create">Créer un salon</button>
+      <button class="btn btn-ghost" id="btn-join-toggle">Rejoindre un salon</button>
+    </div>
+    <div class="choice-row" id="join-form" style="display:none;">
+      <input class="code-input" id="join-code" maxlength="4" placeholder="CODE">
+      <button class="btn btn-primary" id="btn-join">Rejoindre</button>
+    </div>
+    <div class="hint" id="landing-error"></div>
+  </div>
+
+  <!-- LOBBY -->
+  <div class="screen" id="screen-lobby">
+    <div class="step-label">Ton salon</div>
+    <div class="code-display" id="lobby-code">----</div>
+    <div class="status-row"><div class="dot" id="dot-conn"></div><span id="conn-status">en attente de ton binôme…</span></div>
+    <div class="cam-pair">
+      <div class="cam-box"><video id="video-local" autoplay playsinline muted></video><div class="cam-label">toi</div></div>
+      <div class="cam-box"><video id="video-remote" autoplay playsinline></video><div class="cam-label">binôme</div></div>
+    </div>
+    <button class="btn btn-primary" id="btn-start" disabled>C'est parti !</button>
+    <div class="hint">seul l'hôte peut lancer la partie</div>
+  </div>
+
+  <!-- MODE 1 INTRO -->
+  <div class="screen" id="screen-mode1-intro">
+    <div class="big-title" style="font-size:38px;">round 1</div>
+    <div class="tagline">chacun son tour : toi, puis ton binôme, 6 fois. vous choisirez ensuite vos 4 préférées.</div>
+    <div class="hint" id="mode1-wait-hint">en attente du lancement par l'hôte…</div>
+  </div>
+
+  <!-- MODE 1 CAPTURE -->
+  <div class="screen" id="screen-mode1-capture">
+    <div class="stage-wrap">
+      <div class="step-label">Round 1 — solo</div>
+      <div class="attempt-dots" id="dots1"></div>
+      <div class="stage" id="stage1">
+        <video id="stage1-local" autoplay playsinline muted></video>
+        <video id="stage1-remote" autoplay playsinline class="hidden"></video>
+        <div class="turn-banner" id="turn1-banner">au tour de…</div>
+        <div class="countdown-num" id="count1-num"></div>
+        <div class="flash-overlay" id="flash1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODE 1 SELECT -->
+  <div class="screen" id="screen-mode1-select">
+    <div class="step-label">Round 1 — choisissez vos 4 préférées</div>
+    <div class="grid" id="grid1"></div>
+    <div class="select-hint" id="hint1">0 / 4 sélectionnées</div>
+    <button class="btn btn-primary" id="btn-confirm1" disabled>Continuer</button>
+  </div>
+
+  <!-- MODE 2 INTRO -->
+  <div class="screen" id="screen-mode2-intro">
+    <div class="big-title" style="font-size:38px;">round 2</div>
+    <div class="tagline">cette fois vous êtes tous les deux dans la même photo, côte à côte. encore 6 essais, 4 à garder.</div>
+    <div class="hint" id="mode2-wait-hint">en attente du lancement par l'hôte…</div>
+  </div>
+
+  <!-- MODE 2 CAPTURE -->
+  <div class="screen" id="screen-mode2-capture">
+    <div class="stage-wrap">
+      <div class="step-label">Round 2 — ensemble</div>
+      <div class="attempt-dots" id="dots2"></div>
+      <div class="stage" id="stage2">
+        <div class="stage-split">
+          <video id="stage2-local" autoplay playsinline muted></video>
+          <video id="stage2-remote" autoplay playsinline></video>
+        </div>
+        <div class="countdown-num" id="count2-num"></div>
+        <div class="flash-overlay" id="flash2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODE 2 SELECT -->
+  <div class="screen" id="screen-mode2-select">
+    <div class="step-label">Round 2 — choisissez vos 4 préférées</div>
+    <div class="grid split-grid" id="grid2"></div>
+    <div class="select-hint" id="hint2">0 / 4 sélectionnées</div>
+    <button class="btn btn-primary" id="btn-confirm2" disabled>Voir le résultat</button>
+  </div>
+
+  <!-- FINAL -->
+  <div class="screen" id="screen-final">
+    <div class="big-title" style="font-size:38px;">all done ♡</div>
+    <div class="strips-row">
+      <div class="strip-block">
+        <div class="strip-canvas-wrap"><canvas id="canvas-strip1" width="360" height="1200"></canvas></div>
+        <button class="btn btn-primary" id="btn-dl1">Télécharger round 1</button>
+      </div>
+      <div class="strip-block">
+        <div class="strip-canvas-wrap"><canvas id="canvas-strip2" width="360" height="1200"></canvas></div>
+        <button class="btn btn-primary" id="btn-dl2">Télécharger round 2</button>
+      </div>
+    </div>
+    <div class="footer-links"><span id="btn-restart">recommencer</span></div>
+  </div>
+
+</div>
+
+<script>
+/* ---------------------------------------------------------
+   PHOTOBOOT — photomaton P2P à deux (PeerJS, 100% gratuit)
+   --------------------------------------------------------- */
+
+const ROOM_PREFIX = 'photoboot-';
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sans O/0/I/1 ambigus
+
+let peer = null;
+let conn = null;
+let call = null;
+let myRole = null;        // 'A' (hôte) ou 'B' (invité)
+let roomCode = null;
+let localStream = null;
+let remoteStream = null;
+
+let mode1Photos = {};     // slot -> {owner, dataURL}
+let mode1Selected = new Set();
+let mode2Halves = {};     // slot -> {A:dataURL, B:dataURL}
+let mode2Photos = {};     // slot -> composite dataURL
+let mode2Selected = new Set();
+
+const $ = id => document.getElementById(id);
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+
+function randomCode(){
+  let c = '';
+  for(let i=0;i<4;i++) c += CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)];
+  return c;
+}
+
+async function getCamera(){
+  localStream = await navigator.mediaDevices.getUserMedia({
+    video:{ facingMode:'user', width:{ideal:640}, height:{ideal:480} },
+    audio:false
+  });
+  $('video-local').srcObject = localStream;
+  $('stage1-local').srcObject = localStream;
+  $('stage2-local').srcObject = localStream;
+}
+
+/* ---------------- Landing ---------------- */
+
+$('btn-join-toggle').onclick = () => {
+  $('join-form').style.display = 'flex';
+};
+
+$('btn-create').onclick = async () => {
+  $('landing-error').textContent = '';
+  try{
+    await getCamera();
+  }catch(e){
+    $('landing-error').textContent = "Impossible d'accéder à la caméra. Autorise-la puis réessaie.";
+    return;
+  }
+  myRole = 'A';
+  roomCode = randomCode();
+  $('lobby-code').textContent = roomCode;
+  showScreen('screen-lobby');
+
+  peer = new Peer(ROOM_PREFIX + roomCode);
+  peer.on('open', () => {
+    $('conn-status').textContent = 'salon prêt, communique le code : ' + roomCode;
+  });
+  peer.on('connection', c => {
+    conn = c;
+    setupDataChannel();
+  });
+  peer.on('call', c => {
+    call = c;
+    call.answer(localStream);
+    call.on('stream', s => {
+      remoteStream = s;
+      $('video-remote').srcObject = s;
+      $('stage1-remote').srcObject = s;
+      $('stage2-remote').srcObject = s;
+      checkLobbyReady();
+    });
+  });
+  peer.on('error', err => {
+    $('landing-error').textContent = 'Erreur de connexion : ' + err.type;
+  });
+};
+
+$('btn-join').onclick = async () => {
+  $('landing-error').textContent = '';
+  const code = $('join-code').value.trim().toUpperCase();
+  if(code.length !== 4){
+    $('landing-error').textContent = 'Entre le code à 4 caractères de ton binôme.';
+    return;
+  }
+  try{
+    await getCamera();
+  }catch(e){
+    $('landing-error').textContent = "Impossible d'accéder à la caméra. Autorise-la puis réessaie.";
+    return;
+  }
+  myRole = 'B';
+  roomCode = code;
+  $('lobby-code').textContent = roomCode;
+  showScreen('screen-lobby');
+  $('conn-status').textContent = 'connexion au salon ' + roomCode + '…';
+
+  peer = new Peer();
+  peer.on('open', () => {
+    conn = peer.connect(ROOM_PREFIX + roomCode);
+    conn.on('open', () => setupDataChannel());
+    call = peer.call(ROOM_PREFIX + roomCode, localStream);
+    call.on('stream', s => {
+      remoteStream = s;
+      $('video-remote').srcObject = s;
+      $('stage1-remote').srcObject = s;
+      $('stage2-remote').srcObject = s;
+      checkLobbyReady();
+    });
+  });
+  peer.on('error', err => {
+    $('landing-error').textContent = "Salon introuvable ou erreur (" + err.type + "). Vérifie le code.";
+  });
+};
+
+/* ---------------- Lobby / data channel ---------------- */
+
+function setupDataChannel(){
+  $('dot-conn').classList.add('on');
+  $('conn-status').textContent = 'binôme connecté !';
+  conn.on('data', applyMessage);
+  conn.on('close', () => {
+    $('dot-conn').classList.remove('on');
+    $('conn-status').textContent = 'connexion perdue…';
+  });
+  checkLobbyReady();
+}
+
+function checkLobbyReady(){
+  if(conn && conn.open && localStream && remoteStream){
+    if(myRole === 'A'){
+      $('btn-start').disabled = false;
+      $('conn-status').textContent = 'prêts ! lance la partie';
+    } else {
+      $('conn-status').textContent = "prêts ! en attente que l'hôte lance la partie";
+    }
+  }
+}
+
+$('btn-start').onclick = () => {
+  if(myRole !== 'A') return;
+  showScreen('screen-mode1-intro');
+  send({type:'go_mode1_intro'});
+  setTimeout(() => startMode1(), 1800);
+};
+
+/* ---------------- Messaging helpers ---------------- */
+
+function send(msg){
+  if(conn && conn.open) conn.send(msg);
+}
+
+function broadcastAndApply(msg){
+  applyMessage(msg);
+  send(msg);
+}
+
+function applyMessage(msg){
+  switch(msg.type){
+    case 'go_mode1_intro':
+      showScreen('screen-mode1-intro');
+      break;
+    case 'turn1':
+      onTurn1(msg.slot, msg.owner);
+      break;
+    case 'count1':
+      onCount1(msg.slot, msg.owner, msg.value);
+      break;
+    case 'photo1':
+      mode1Photos[msg.slot] = {owner: msg.owner, dataURL: msg.dataURL};
+      markDot('dots1', msg.slot, true);
+      break;
+    case 'mode1_done':
+      showScreen('screen-mode1-select');
+      buildGrid1();
+      break;
+    case 'toggle1':
+      toggleLocal(mode1Selected, msg.slot, 'grid1', 'hint1', 'btn-confirm1', 4);
+      break;
+    case 'go_mode2_intro':
+      showScreen('screen-mode2-intro');
+      setTimeout(() => { if(myRole==='A') startMode2(); }, 1800);
+      break;
+    case 'turn2':
+      onTurn2(msg.slot);
+      break;
+    case 'count2':
+      onCount2(msg.slot, msg.value);
+      break;
+    case 'photo2half':
+      storeHalf(msg.slot, msg.from, msg.dataURL);
+      break;
+    case 'mode2_done':
+      showScreen('screen-mode2-select');
+      buildGrid2();
+      break;
+    case 'toggle2':
+      toggleLocal(mode2Selected, msg.slot, 'grid2', 'hint2', 'btn-confirm2', 4);
+      break;
+    case 'go_final':
+      buildFinal();
+      showScreen('screen-final');
+      break;
+  }
+}
+
+/* ---------------- Round 1 : solo alterné ---------------- */
+
+function startMode1(){
+  showScreen('screen-mode1-capture');
+  send({type:'noop'}); // no-op, screen switch happens locally via turn1 broadcast below
+  runSlot1(0);
+}
+
+function markDot(containerId, slot, done){
+  const el = document.querySelector('#'+containerId+' span[data-slot="'+slot+'"]');
+  if(el) el.classList.toggle('done', done);
+}
+
+function buildDots(containerId, count){
+  const c = $(containerId);
+  c.innerHTML = '';
+  for(let i=0;i<count;i++){
+    const s = document.createElement('span');
+    s.dataset.slot = i;
+    c.appendChild(s);
+  }
+}
+
+function runSlot1(slot){
+  if(slot >= 6){
+    broadcastAndApply({type:'mode1_done'});
+    return;
+  }
+  showScreen('screen-mode1-capture');
+  buildDots('dots1', 6);
+  Object.keys(mode1Photos).forEach(k => markDot('dots1', k, true));
+  const owner = (slot % 2 === 0) ? 'A' : 'B';
+  broadcastAndApply({type:'turn1', slot, owner});
+
+  let v = 3;
+  broadcastAndApply({type:'count1', slot, owner, value:v});
+  const timer = setInterval(() => {
+    v -= 1;
+    broadcastAndApply({type:'count1', slot, owner, value:v});
+    if(v <= 0){
+      clearInterval(timer);
+      setTimeout(() => runSlot1(slot+1), 1300);
+    }
+  }, 800);
+}
+
+function onTurn1(slot, owner){
+  showScreen('screen-mode1-capture');
+  document.querySelectorAll('#dots1 span').forEach(s => s.classList.remove('now'));
+  const d = document.querySelector('#dots1 span[data-slot="'+slot+'"]');
+  if(d) d.classList.add('now');
+  const mine = (owner === myRole);
+  $('stage1-local').classList.toggle('hidden', !mine);
+  $('stage1-remote').classList.toggle('hidden', mine);
+  $('turn1-banner').textContent = mine ? 'à toi !' : 'au tour de ton binôme';
+  $('count1-num').textContent = '';
+}
+
+function onCount1(slot, owner, value){
+  $('count1-num').textContent = value > 0 ? value : '📸';
+  if(value <= 0){
+    flashStage('flash1');
+    if(owner === myRole){
+      const videoEl = document.querySelector('#stage1-local');
+      const dataURL = grabFrame(videoEl);
+      mode1Photos[slot] = {owner, dataURL};
+      markDot('dots1', slot, true);
+      send({type:'photo1', slot, owner, dataURL});
+    }
+  }
+}
+
+function flashStage(id){
+  const el = $(id);
+  el.classList.remove('flashit');
+  void el.offsetWidth;
+  el.classList.add('flashit');
+}
+
+function grabFrame(videoEl){
+  const canvas = document.createElement('canvas');
+  canvas.width = 480; canvas.height = 360;
+  const ctx = canvas.getContext('2d');
+  ctx.translate(canvas.width, 0); ctx.scale(-1,1); // effet miroir naturel
+  ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/png');
+}
+
+/* ---------------- Sélection round 1 ---------------- */
+
+function buildGrid1(){
+  const grid = $('grid1');
+  grid.innerHTML = '';
+  for(let i=0;i<6;i++){
+    const p = mode1Photos[i];
+    if(!p) continue;
+    const div = document.createElement('div');
+    div.className = 'thumb';
+    div.dataset.slot = i;
+    div.innerHTML = '<img src="'+p.dataURL+'"><div class="badge">'+(p.owner===myRole?'toi':'binôme')+'</div><div class="check">✓</div>';
+    div.onclick = () => {
+      toggleLocal(mode1Selected, i, 'grid1', 'hint1', 'btn-confirm1', 4);
+      send({type:'toggle1', slot:i});
+    };
+    grid.appendChild(div);
+  }
+  $('hint1').textContent = mode1Selected.size + ' / 4 sélectionnées';
+}
+
+function toggleLocal(setObj, slot, gridId, hintId, btnId, max){
+  if(setObj.has(slot)){
+    setObj.delete(slot);
+  } else {
+    if(setObj.size >= max) return;
+    setObj.add(slot);
+  }
+  const thumb = document.querySelector('#'+gridId+' [data-slot="'+slot+'"]');
+  if(thumb) thumb.classList.toggle('selected', setObj.has(slot));
+  $(hintId).textContent = setObj.size + ' / ' + max + ' sélectionnées';
+  $(btnId).disabled = setObj.size !== max;
+}
+
+$('btn-confirm1').onclick = () => {
+  broadcastAndApply({type:'go_mode2_intro'});
+};
+
+/* ---------------- Round 2 : côte à côte ---------------- */
+
+function startMode2(){
+  showScreen('screen-mode2-capture');
+  runSlot2(0);
+}
+
+function runSlot2(slot){
+  if(slot >= 6){
+    broadcastAndApply({type:'mode2_done'});
+    return;
+  }
+  showScreen('screen-mode2-capture');
+  buildDots('dots2', 6);
+  Object.keys(mode2Photos).forEach(k => markDot('dots2', k, true));
+  broadcastAndApply({type:'turn2', slot});
+
+  let v = 3;
+  broadcastAndApply({type:'count2', slot, value:v});
+  const timer = setInterval(() => {
+    v -= 1;
+    broadcastAndApply({type:'count2', slot, value:v});
+    if(v <= 0){
+      clearInterval(timer);
+      setTimeout(() => runSlot2(slot+1), 1500);
+    }
+  }, 800);
+}
+
+function onTurn2(slot){
+  showScreen('screen-mode2-capture');
+  document.querySelectorAll('#dots2 span').forEach(s => s.classList.remove('now'));
+  const d = document.querySelector('#dots2 span[data-slot="'+slot+'"]');
+  if(d) d.classList.add('now');
+  $('count2-num').textContent = '';
+}
+
+function onCount2(slot, value){
+  $('count2-num').textContent = value > 0 ? value : '📸';
+  if(value <= 0){
+    flashStage('flash2');
+    const dataURL = grabFrame($('stage2-local'));
+    storeHalf(slot, myRole, dataURL);
+    send({type:'photo2half', slot, from:myRole, dataURL});
+  }
+}
+
+function storeHalf(slot, from, dataURL){
+  if(!mode2Halves[slot]) mode2Halves[slot] = {};
+  mode2Halves[slot][from] = dataURL;
+  const h = mode2Halves[slot];
+  if(h.A && h.B && !mode2Photos[slot]){
+    composeHalves(slot, h.A, h.B);
+  }
+}
+
+function composeHalves(slot, urlA, urlB){
+  const imgA = new Image(), imgB = new Image();
+  let loaded = 0;
+  function ready(){
+    loaded++;
+    if(loaded < 2) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 480; canvas.height = 360;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(imgA, 0, 0, 240, 360);
+    ctx.drawImage(imgB, 240, 0, 240, 360);
+    ctx.strokeStyle = '#f5efe2';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(240,0); ctx.lineTo(240,360); ctx.stroke();
+    mode2Photos[slot] = canvas.toDataURL('image/png');
+    markDot('dots2', slot, true);
+  }
+  imgA.onload = ready; imgB.onload = ready;
+  imgA.src = urlA; imgB.src = urlB;
+}
+
+/* ---------------- Sélection round 2 ---------------- */
+
+function buildGrid2(){
+  const grid = $('grid2');
+  grid.innerHTML = '';
+  for(let i=0;i<6;i++){
+    const url = mode2Photos[i];
+    if(!url) continue;
+    const div = document.createElement('div');
+    div.className = 'thumb';
+    div.dataset.slot = i;
+    div.innerHTML = '<img src="'+url+'"><div class="check">✓</div>';
+    div.onclick = () => {
+      toggleLocal(mode2Selected, i, 'grid2', 'hint2', 'btn-confirm2', 4);
+      send({type:'toggle2', slot:i});
+    };
+    grid.appendChild(div);
+  }
+  $('hint2').textContent = mode2Selected.size + ' / 4 sélectionnées';
+}
+
+$('btn-confirm2').onclick = () => {
+  broadcastAndApply({type:'go_final'});
+};
+
+/* ---------------- Résultat final ---------------- */
+
+function dateStamp(){
+  const d = new Date();
+  return d.getFullYear() + '.' + String(d.getMonth()+1).padStart(2,'0') + '.' + String(d.getDate()).padStart(2,'0');
+}
+
+function drawStrip(canvasId, photoUrls){
+  const canvas = $(canvasId);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#151311';
+  ctx.fillRect(0,0,W,H);
+  const margin = 18;
+  const frameW = W - margin*2;
+  const photoH = Math.floor((H - margin*2 - 70) / 4) - 8;
+  ctx.fillStyle = '#f5efe2';
+  roundRect(ctx, margin-8, margin-8, frameW+16, H-margin*2+16, 14);
+  ctx.fill();
+
+  let loadedCount = 0;
+  const imgs = photoUrls.map(u => { const im = new Image(); im.src = u; return im; });
+  function draw(){
+    let y = margin + 6;
+    imgs.forEach(im => {
+      ctx.drawImage(im, margin, y, frameW, photoH);
+      y += photoH + 8;
+    });
+    ctx.fillStyle = '#151311';
+    ctx.font = 'bold 20px Space Grotesk, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(dateStamp(), W/2, H - 40);
+    ctx.font = '16px Space Grotesk, sans-serif';
+    ctx.fillStyle = '#5c5647';
+    ctx.fillText('photoboot', W/2, H - 18);
+  }
+  imgs.forEach(im => { im.onload = () => { loadedCount++; if(loadedCount===imgs.length) draw(); }; });
+}
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+
+function buildFinal(){
+  const list1 = Array.from(mode1Selected).sort((a,b)=>a-b).map(i => mode1Photos[i].dataURL);
+  const list2 = Array.from(mode2Selected).sort((a,b)=>a-b).map(i => mode2Photos[i]);
+  drawStrip('canvas-strip1', list1);
+  drawStrip('canvas-strip2', list2);
+}
+
+function downloadCanvas(canvasId, filename){
+  const canvas = $(canvasId);
+  const link = document.createElement('a');
+  link.download = filename;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+$('btn-dl1').onclick = () => downloadCanvas('canvas-strip1', 'photoboot-round1.png');
+$('btn-dl2').onclick = () => downloadCanvas('canvas-strip2', 'photoboot-round2.png');
+
+$('btn-restart').onclick = () => location.reload();
+</script>
+</body>
+</html>
