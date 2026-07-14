@@ -421,7 +421,7 @@ $('btn-create').onclick = async () => {
   });
   peer.on('connection', c => {
     conn = c;
-    setupDataChannel();
+    conn.on('open', () => setupDataChannel());
   });
   peer.on('call', c => {
     call = c;
