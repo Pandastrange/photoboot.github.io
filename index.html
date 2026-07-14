@@ -9,19 +9,20 @@
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
   :root{
-    --ink:#151311;
-    --paper:#f5efe2;
-    --paper-dim:#e7ddc6;
-    --flash:#ffce3d;
-    --shutter:#c1443c;
-    --line:rgba(245,239,226,0.14);
-    --ok:#7bb88a;
+    --ink:#1c1320;
+    --paper:#fbeee7;
+    --paper-dim:#ecd7cd;
+    --flash:#ff9fb4;
+    --shutter:#d9647e;
+    --accent2:#c8a8ff;
+    --line:rgba(251,238,231,0.14);
+    --ok:#8fd8ab;
   }
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;height:100%;}
   body{
     background:
-      radial-gradient(1200px 600px at 50% -10%, #262220 0%, var(--ink) 60%);
+      radial-gradient(1200px 600px at 50% -10%, #33202f 0%, var(--ink) 60%);
     color:var(--paper);
     font-family:'Space Grotesk', sans-serif;
     min-height:100%;
@@ -29,7 +30,33 @@
     flex-direction:column;
     align-items:center;
     overflow-x:hidden;
+    position:relative;
   }
+  /* petits cœurs qui flottent doucement en fond, discrets */
+  .hearts-bg{
+    position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:0;
+  }
+  .hearts-bg span{
+    position:absolute;
+    bottom:-40px;
+    font-size:18px;
+    color:var(--flash);
+    opacity:0;
+    animation:heartFloat 14s linear infinite;
+  }
+  .hearts-bg span:nth-child(1){left:8%; animation-delay:0s; font-size:14px; color:var(--accent2);}
+  .hearts-bg span:nth-child(2){left:22%; animation-delay:3s; font-size:20px;}
+  .hearts-bg span:nth-child(3){left:40%; animation-delay:6.5s; font-size:12px; color:var(--accent2);}
+  .hearts-bg span:nth-child(4){left:63%; animation-delay:1.5s; font-size:16px;}
+  .hearts-bg span:nth-child(5){left:80%; animation-delay:8s; font-size:22px; color:var(--accent2);}
+  .hearts-bg span:nth-child(6){left:91%; animation-delay:4.5s; font-size:13px;}
+  @keyframes heartFloat{
+    0%{transform:translateY(0) rotate(-6deg); opacity:0;}
+    10%{opacity:0.35;}
+    85%{opacity:0.25;}
+    100%{transform:translateY(-115vh) rotate(6deg); opacity:0;}
+  }
+  .app{position:relative; z-index:1;}
   h1,h2,.display{
     font-family:'Bebas Neue', sans-serif;
     letter-spacing:0.03em;
