@@ -631,7 +631,7 @@ function onCount1(slot, owner, value){
     flashStage('flash1');
     if(owner === myRole){
       const videoEl = document.querySelector('#stage1-local');
-      const dataURL = grabFrame(videoEl);
+      const dataURL = captureFrame(videoEl, 480, 360);
       mode1Photos[slot] = {owner, dataURL};
       markDot('dots1', slot, true);
       send({type:'photo1', slot, owner, dataURL});
@@ -646,12 +646,22 @@ function flashStage(id){
   el.classList.add('flashit');
 }
 
-function grabFrame(videoEl){
+function captureFrame(videoEl, targetW, targetH){
+  const vw = videoEl.videoWidth || targetW;
+  const vh = videoEl.videoHeight || targetH;
+  const targetAspect = targetW / targetH;
+  const srcAspect = vw / vh;
+  let sx, sy, sw, sh;
+  if(srcAspect > targetAspect){
+    sh = vh; sw = vh * targetAspect; sy = 0; sx = (vw - sw) / 2;
+  } else {
+    sw = vw; sh = vw / targetAspect; sx = 0; sy = (vh - sh) / 2;
+  }
   const canvas = document.createElement('canvas');
-  canvas.width = 480; canvas.height = 360;
+  canvas.width = targetW; canvas.height = targetH;
   const ctx = canvas.getContext('2d');
-  ctx.translate(canvas.width, 0); ctx.scale(-1,1); // effet miroir naturel
-  ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+  ctx.translate(targetW, 0); ctx.scale(-1,1); // effet miroir naturel
+  ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, targetW, targetH);
   return canvas.toDataURL('image/png');
 }
 
@@ -734,7 +744,7 @@ function onCount2(slot, value){
   $('count2-num').textContent = value > 0 ? value : '📸';
   if(value <= 0){
     flashStage('flash2');
-    const dataURL = grabFrame($('stage2-local'));
+    const dataURL = captureFrame($('stage2-local'), 240, 360);
     storeHalf(slot, myRole, dataURL);
     send({type:'photo2half', slot, from:myRole, dataURL});
   }
